@@ -247,10 +247,12 @@ export default class Palette extends View {
   // Every way out: Esc, Ctrl+C, actions, and herdr-app's teardown hook `close(cx)`
   // (the shortcut pressed again). §3: the keyboard goes back to the pane the
   // palette was opened from; an action's own run() after this moves it on.
+  // A failed refocus must not leave the overlay open: a palette marked closed but still
+  // shown would swallow Esc for good.
   close() {
     if (this.closed) return;
     this.closed = true;
-    this.refocus();
+    try { this.refocus(); } catch { /* the overlay still closes */ }
     closeOverlay(props().overlay);
   }
 
@@ -364,6 +366,8 @@ export default class Palette extends View {
     const s = this.top();
     const m = e.modifiers ?? {};
     const k = e.key;
+    // Already closed but still getting keys: close again and let the key through.
+    if (this.closed) { try { closeOverlay(props().overlay); } catch {} return; }
     if (k === "c" && m.control) { cx.stop_propagation(); return this.close(); }
 
     if (s.type === "record") {
